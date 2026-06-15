@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"context"
+	"encoding/asn1"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -9,10 +11,12 @@ import (
 	"fmt"
 	"os"
 
+	kms "cloud.google.com/go/kms/apiv1"
 	"github.com/lestrrat-go/jwx/v3/jwa"
 	"github.com/lestrrat-go/jwx/v3/jwe"
 	"github.com/lestrrat-go/jwx/v3/jwk"
 	jwepqc "github.com/salrashid123/jwe-pqc"
+	gcpkms "github.com/salrashid123/jwe-pqc/gcpkms"
 )
 
 const ()
@@ -36,9 +40,13 @@ func run() int {
 		return 1
 	}
 
-	k, err := jwepqc.Encapsulate(&jwepqc.EncapsulateConfig{
+	prov := &gcpkms.GCPKMSKEM{
 		PublicKey: pubPEMBytes,
-		Type:      jwepqc.MLKEM_768,
+	}
+
+	k, err := jwepqc.Encapsulate(&jwepqc.EncapsulateConfig{
+		Provider:  prov,
+		Algorithm: jwepqc.MLKEM768_OID,
 	})
 	if err != nil {
 		fmt.Printf("error encapsulating %v", err)
@@ -46,11 +54,7 @@ func run() int {
 	}
 	fmt.Printf("root encryption key: %s\n", hex.EncodeToString(k.DerivedKey))
 
-	h := jwe.NewHeaders()
-
-	h.Set("ek", base64.StdEncoding.EncodeToString(k.KEMCipherText))
-	h.Set("pqc_salt", base64.StdEncoding.EncodeToString(k.Salt))
-	h.Set("pqc_alg", k.Alg)
+	h := k.Headers
 
 	fromRawKey, err := jwk.Import(k.DerivedKey)
 	if err != nil {
@@ -87,7 +91,7 @@ func run() int {
 
 	var kem_cipher_text []byte
 	var salt []byte
-	var kemtype jwepqc.KEMType
+	var kemtype asn1.ObjectIdentifier
 	for _, r := range jm.Recipients() {
 
 		// read the headers and extract the sealed key and parent type
@@ -127,22 +131,33 @@ func run() int {
 		}
 
 		switch pt {
-		case "ML-KEM-768":
-			kemtype = jwepqc.MLKEM_768
-		case "ML-KEM-1024":
-			kemtype = jwepqc.MLKEM_1024
+		case jwepqc.MLKEM768:
+			kemtype = jwepqc.MLKEM768_OID
+		case jwepqc.MLKEM1024:
+			kemtype = jwepqc.MLKEM1024_OID
 		default:
 			fmt.Printf("unknown kemtype key type  %v\n", pt)
 			return 1
 		}
 	}
 
+	ctx := context.Background()
+	client, err := kms.NewKeyManagementClient(ctx)
+	if err != nil {
+		fmt.Printf("error creating GCP KMS client %v", err)
+		return 1
+	}
+	defer client.Close()
+
+	dprov := &gcpkms.GCPKMSKEM{
+		PrivateKey: *kmsURI,
+		Client:     *client,
+	}
 	rkey, err := jwepqc.Decapsulate(&jwepqc.DecapsulateConfig{
-		PrivateKey:    []byte(*kmsURI),
+		Provider:      dprov,
 		KEMCipherText: kem_cipher_text,
 		Salt:          salt,
-		Type:          kemtype,
-		GCPKMS:        true, // <<< must be set to true
+		Algorithm:     kemtype,
 	})
 	if err != nil {
 		fmt.Printf("error decapsulating error: %s", err)

@@ -142,23 +142,32 @@ The specific library used here to issue the JWE is [github.com/lestrrat-go/jwx/t
 #### Encrypt
 
 ```golang
+import (
+	"github.com/lestrrat-go/jwx/v3/jwe"
+	"github.com/lestrrat-go/jwx/v3/jwk" 
+   jwepqc "github.com/salrashid123/jwe-pqc"
+	kemjwe "github.com/salrashid123/jwe-pqc/kem"
+)
 	// Bob reads in the public key
 	pubPEMBytes, err := os.ReadFile(*publicKey)
 
+	// initialize a provider
+	prov := &kemjwe.MLKEM{
+		PublicKey: pubPEMBytes,
+	}
+
 	// encapsulate and derive a key
 	k, err := jwepqc.Encapsulate(&jwepqc.EncapsulateConfig{
-		PublicKey: pubPEMBytes,
-		Type:      jwepqc.MLKEM_768,
+		Provider:  prov,
+		Algorithm: jwepqc.MLKEM768_OID,
 	})
 
 	// derived encryption key
 	fmt.Printf("root encryption key: %s\n", hex.EncodeToString(k.DerivedKey))
 
 	// add the key, salt and the oid used into the jwe protected headers
-	h := jwe.NewHeaders()
-	h.Set("ek", base64.StdEncoding.EncodeToString(k.KEMCipherText))
-	h.Set("pqc_salt", base64.StdEncoding.EncodeToString(k.Salt))
-	h.Set("pqc_alg", k.Alg)
+   // this is critical
+	h := k.Headers
 
 	// use the derived key to generate a JWE 
 	fromRawKey, err := jwk.Import(k.DerivedKey)
@@ -205,12 +214,15 @@ To decrypt, use the private key and reverse the flow
 		}
 	}
 
-   // decqapsulate and derive the root key again
+   // initialize the provider
+	dprov := &kemjwe.MLKEM{
+		PrivateKey: privPEMBytes,
+	}
 	rkey, err := jwepqc.Decapsulate(&jwepqc.DecapsulateConfig{
-		PrivateKey:    privPEMBytes,
+		Provider:      dprov,
 		KEMCipherText: kem_cipher_text,
 		Salt:          salt,
-		Type:          kemtype,
+		Algorithm:     kemtype,
 	})
 
 
@@ -228,7 +240,7 @@ To decrypt, use the private key and reverse the flow
 For a basic sample of encryption/decryption, see the `example/jwe` folder.  The following sample takes both the public and private keys.  The public is only used by "Alice" to encrypt the data while the private key is used to decrypt
 
 ```bash
-$ go run jwe/main.go --dataToEncrypt="Lorem Ipsum" \
+$ go run kem/main.go --dataToEncrypt="Lorem Ipsum" \
     -publicKey="certs/pub-ml-kem-768-bare-seed.pem" \
     -privateKey="certs/bare-seed-768.pem"
 

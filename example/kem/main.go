@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/asn1"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -13,6 +14,7 @@ import (
 	"github.com/lestrrat-go/jwx/v3/jwe"
 	"github.com/lestrrat-go/jwx/v3/jwk"
 	jwepqc "github.com/salrashid123/jwe-pqc"
+	kemjwe "github.com/salrashid123/jwe-pqc/kem"
 )
 
 const ()
@@ -38,9 +40,13 @@ func run() int {
 		return 1
 	}
 
-	k, err := jwepqc.Encapsulate(&jwepqc.EncapsulateConfig{
+	prov := &kemjwe.MLKEM{
 		PublicKey: pubPEMBytes,
-		Type:      jwepqc.MLKEM_768,
+	}
+
+	k, err := jwepqc.Encapsulate(&jwepqc.EncapsulateConfig{
+		Provider:  prov,
+		Algorithm: jwepqc.MLKEM768_OID,
 	})
 	if err != nil {
 		fmt.Printf("error encapsulating %v", err)
@@ -48,10 +54,7 @@ func run() int {
 	}
 	fmt.Printf("root encryption key: %s\n", hex.EncodeToString(k.DerivedKey))
 
-	h := jwe.NewHeaders()
-	h.Set("ek", base64.StdEncoding.EncodeToString(k.KEMCipherText))
-	h.Set("pqc_salt", base64.StdEncoding.EncodeToString(k.Salt))
-	h.Set("pqc_alg", k.Alg)
+	h := k.Headers
 
 	fromRawKey, err := jwk.Import(k.DerivedKey)
 	if err != nil {
@@ -88,7 +91,7 @@ func run() int {
 	/// now decrypt
 	var kem_cipher_text []byte
 	var salt []byte
-	var kemtype jwepqc.KEMType
+	var kemtype asn1.ObjectIdentifier
 	for _, r := range jm.Recipients() {
 
 		// read the headers and extract the sealed key and parent type
@@ -127,10 +130,10 @@ func run() int {
 			return 1
 		}
 		switch pt {
-		case "ML-KEM-768":
-			kemtype = jwepqc.MLKEM_768
-		case "ML-KEM-1024":
-			kemtype = jwepqc.MLKEM_1024
+		case jwepqc.MLKEM768:
+			kemtype = jwepqc.MLKEM768_OID
+		case jwepqc.MLKEM1024:
+			kemtype = jwepqc.MLKEM1024_OID
 		default:
 			fmt.Printf("unknown kemtype key type  %v\n", pt)
 			return 1
@@ -142,11 +145,15 @@ func run() int {
 		fmt.Printf("error reading public key %v", err)
 		return 1
 	}
+
+	dprov := &kemjwe.MLKEM{
+		PrivateKey: privPEMBytes,
+	}
 	rkey, err := jwepqc.Decapsulate(&jwepqc.DecapsulateConfig{
-		PrivateKey:    privPEMBytes,
+		Provider:      dprov,
 		KEMCipherText: kem_cipher_text,
 		Salt:          salt,
-		Type:          kemtype,
+		Algorithm:     kemtype,
 	})
 	if err != nil {
 		fmt.Printf("error decapsulating error: %s", err)
