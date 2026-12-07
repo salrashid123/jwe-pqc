@@ -32,6 +32,8 @@ func TestEncryptDecryptGCPKMS(t *testing.T) {
 	err = os.WriteFile(filePath, []byte(saJSON), 0644)
 	require.NoError(t, err)
 
+	os.Setenv("GOOGLE_APPLICATION_CREDENTIALS", filePath)
+
 	ctx := context.Background()
 	client, err := kms.NewKeyManagementClient(ctx)
 	require.NoError(t, err)
@@ -39,8 +41,6 @@ func TestEncryptDecryptGCPKMS(t *testing.T) {
 
 	prov, err := NewKEM(pubPEMBytes, "", nil)
 	require.NoError(t, err)
-
-	os.Setenv("GOOGLE_APPLICATION_CREDENTIALS", filePath)
 
 	k, err := jwepqc.Encapsulate(&jwepqc.EncapsulateConfig{
 		Provider:  prov,
