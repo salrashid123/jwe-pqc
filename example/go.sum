@@ -93,6 +93,14 @@ github.com/planetscale/vtprotobuf v0.6.1-0.20240319094008-0393e58bdf10 h1:GFCKgm
 github.com/planetscale/vtprotobuf v0.6.1-0.20240319094008-0393e58bdf10/go.mod h1:t/avpk3KcrXxUnYOhZhMXJlSEyie6gQbtLq5NM3loB8=
 github.com/pmezard/go-difflib v1.0.0 h1:4DBwDE0NGyQoBHbLQYPwSUPoCMWR5BEzIk/f1lZbAQM=
 github.com/pmezard/go-difflib v1.0.0/go.mod h1:iKH77koFhYxTK1pcRnkKkqfTogsbg7gZNVY4sRDYZ/4=
+github.com/salrashid123/jwe-pqc v0.0.31 h1:MZKg4vs9HItN0ZDopZ5zQvjS9TEbkScVg+ND3hKQdxA=
+github.com/salrashid123/jwe-pqc v0.0.31/go.mod h1:H5JPmzKp77rd/MB7f56z5mClvRkhWb67mQbaU39k6u4=
+github.com/salrashid123/jwe-pqc/awskms v0.0.31 h1:1AgeRMRX8jn3Cd82y02SoPzT53BGgzcOeW5xfNQHS34=
+github.com/salrashid123/jwe-pqc/awskms v0.0.31/go.mod h1:JEuCEJav+BZafsuE9XHOB8HPHcWLyAfI6ODZmmRoAHo=
+github.com/salrashid123/jwe-pqc/gcpkms v0.0.31 h1:HS+yKFGwH1Pqc84dJiyb9hiPIcCiy0WAEsYAJZVtIj0=
+github.com/salrashid123/jwe-pqc/gcpkms v0.0.31/go.mod h1:ElrchCaFOv8VAqKHiTyTF5aYK3ZdeUSb3rhIA8RiHoE=
+github.com/salrashid123/jwe-pqc/kem v0.0.31 h1:YJRxMRqh69BYhcu6RSX+TQYRwvKVHkgNo53HU0hEKbo=
+github.com/salrashid123/jwe-pqc/kem v0.0.31/go.mod h1:CRpEXu0ShmbAh/Tq0Wh5W9g3O7QDV4V+4XK5PULWn0k=
 github.com/segmentio/asm v1.2.1 h1:DTNbBqs57ioxAD4PrArqftgypG4/qNpXoJx8TVXxPR0=
 github.com/segmentio/asm v1.2.1/go.mod h1:BqMnlJP91P8d+4ibuonYZw9mfnzI9HfxselHZr5aAcs=
 github.com/stretchr/objx v0.1.0/go.mod h1:HFkY916IF+rwdDfMAkV7OtwuqBVzrE8GR6GFx+wExME=

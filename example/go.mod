@@ -7,10 +7,10 @@ require (
 	github.com/aws/aws-sdk-go-v2/config v1.33.26
 	github.com/aws/aws-sdk-go-v2/service/kms v1.63.3
 	github.com/lestrrat-go/jwx/v3 v3.1.1
-	github.com/salrashid123/jwe-pqc v0.0.2
-	github.com/salrashid123/jwe-pqc/awskms v0.0.2
-	github.com/salrashid123/jwe-pqc/gcpkms v0.0.2
-	github.com/salrashid123/jwe-pqc/kem v0.0.2
+	github.com/salrashid123/jwe-pqc v0.0.31
+	github.com/salrashid123/jwe-pqc/awskms v0.0.31
+	github.com/salrashid123/jwe-pqc/gcpkms v0.0.31
+	github.com/salrashid123/jwe-pqc/kem v0.0.31
 )
 
 require (
@@ -68,9 +68,9 @@ require (
 	google.golang.org/protobuf v1.36.10 // indirect
 )
 
-replace (
-	github.com/salrashid123/jwe-pqc => ../
-	github.com/salrashid123/jwe-pqc/awskms => ../awskms
-	github.com/salrashid123/jwe-pqc/gcpkms => ../gcpkms
-	github.com/salrashid123/jwe-pqc/kem => ../kem
-)
+// replace (
+// 	github.com/salrashid123/jwe-pqc => ../
+// 	github.com/salrashid123/jwe-pqc/awskms => ../awskms
+// 	github.com/salrashid123/jwe-pqc/gcpkms => ../gcpkms
+// 	github.com/salrashid123/jwe-pqc/kem => ../kem
+// )
