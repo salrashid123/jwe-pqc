@@ -4,7 +4,7 @@ go 1.26.2
 
 require (
 	cloud.google.com/go/kms v1.25.0
-	github.com/salrashid123/jwe-pqc v0.0.0
+	github.com/salrashid123/jwe-pqc v0.0.2
 )
 
 require (

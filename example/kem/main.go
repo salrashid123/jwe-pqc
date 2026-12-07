@@ -21,7 +21,7 @@ const ()
 
 var (
 	publicKey     = flag.String("publicKey", "certs/pub-ml-kem-768-bare-seed.pem", "Public Key")
-	privateKey    = flag.String("privateKey", "certs/bare-seed-768.pem", "Private Key")
+	privateKey    = flag.String("privateKey", "certs/priv-ml-kem-768-bare-seed.pem", "Private Key")
 	dataToEncrypt = flag.String("dataToEncrypt", "Lorem Ipsum", "data to encrypt")
 )
 
@@ -40,8 +40,10 @@ func run() int {
 		return 1
 	}
 
-	prov := &kemjwe.MLKEM{
-		PublicKey: pubPEMBytes,
+	prov, err := kemjwe.NewKEM(pubPEMBytes, nil)
+	if err != nil {
+		fmt.Printf("error reading public key %v", err)
+		return 1
 	}
 
 	k, err := jwepqc.Encapsulate(&jwepqc.EncapsulateConfig{
@@ -146,9 +148,12 @@ func run() int {
 		return 1
 	}
 
-	dprov := &kemjwe.MLKEM{
-		PrivateKey: privPEMBytes,
+	dprov, err := kemjwe.NewKEM(nil, privPEMBytes)
+	if err != nil {
+		fmt.Printf("error creating KEM: %s", err)
+		return 1
 	}
+
 	rkey, err := jwepqc.Decapsulate(&jwepqc.DecapsulateConfig{
 		Provider:      dprov,
 		KEMCipherText: kem_cipher_text,

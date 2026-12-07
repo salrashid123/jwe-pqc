@@ -4,7 +4,10 @@ Allows clients use `ML-KEM` keypairs for `Json Web Encryption (JWE)`.
 
 This is basically hybrid encryption where an `ML-KEM` keypair's public key is used to generate a `sharedSecret` which afer a key derivation (`kdf(sharedSecret)`), its used as an `AES-GCM` encryption key ultimately used to encrypt the data.  The encrypted data in this context is used for JWE
 
-This library also supports Google Cloud KMS's support for `ML-KEM`
+This library also supports various cloud provider's KMSs where the private key is on the KMS
+
+* Google Cloud KMS
+* AWS KMS
 
 >> NOTE: this library is note supported by Google; its alpha
 
@@ -27,6 +30,9 @@ Please note that this repo is alpha and I may adapt it to account for the follow
 
 >> **WARNING** Please note later on the keyFormat may adopt [rfc9629](https://datatracker.ietf.org/doc/rfc9629/) if/when officially approved.  Inother words, instead of the proto, 
 
+
+Note, this library is not supported by google
+
 ---
 
 * [Overview](#overview)
@@ -36,6 +42,8 @@ Please note that this repo is alpha and I may adapt it to account for the follow
   - [Decrypt](#decrypt)
   - [Example](#example)  
 * [GCP KMS](#gcp-kms)
+* [AWS KMS](#aws-kms)
+* [PEM Key Conversion](#pem-key-conversion)
 * [JWT](#jwt)
 * [Openssl key formats](#openssl-key-formats)
 * [References](#references)
@@ -152,9 +160,7 @@ import (
 	pubPEMBytes, err := os.ReadFile(*publicKey)
 
 	// initialize a provider
-	prov := &kemjwe.MLKEM{
-		PublicKey: pubPEMBytes,
-	}
+	prov, err := kemjwe.NewKEM(pubPEMBytes, nil)
 
 	// encapsulate and derive a key
 	k, err := jwepqc.Encapsulate(&jwepqc.EncapsulateConfig{
@@ -215,9 +221,8 @@ To decrypt, use the private key and reverse the flow
 	}
 
    // initialize the provider
-	dprov := &kemjwe.MLKEM{
-		PrivateKey: privPEMBytes,
-	}
+	dprov, err := kemjwe.NewKEM(nil, privPEMBytes)
+
 	rkey, err := jwepqc.Decapsulate(&jwepqc.DecapsulateConfig{
 		Provider:      dprov,
 		KEMCipherText: kem_cipher_text,
@@ -242,7 +247,7 @@ For a basic sample of encryption/decryption, see the `example/jwe` folder.  The 
 ```bash
 $ go run kem/main.go --dataToEncrypt="Lorem Ipsum" \
     -publicKey="certs/pub-ml-kem-768-bare-seed.pem" \
-    -privateKey="certs/bare-seed-768.pem"
+    -privateKey="certs/priv-ml-kem-768-bare-seed.pem"
 
 root encryption key: 1570eb9300fc4430714791bf9cf93a4b406b0e85eb58348013ff8e6fd23d6624
 {
@@ -317,6 +322,115 @@ $ { echo -n "MIIEsjALBglghkgBZQMEBAIDggShAA==" | base64 -d ; cat /tmp/kem_pub.ni
 
 As an example, see the `example/gcpkms/` folder.  To run the sample, you must have `Application Default Credentials` enabled for the user and supply the `gcpkms://` uri path as the 'private key' eg (privateKey=`"gcpkms://projects/core-eso/locations/global/keyRings/kem_kr/cryptoKeys/kem_key_1/cryptoKeyVersions/1"`)
 
+### AWS KMS
+
+This library also support encapsulation using [AWS KMS MLKEM](https://docs.aws.amazon.com/kms/latest/developerguide/pqkeys.html) 
+
+To use this mode, first create a kms key and specify the `--kmsURI` as the _fully qualified arn_
+
+for example, if the key is described as 
+
+```bash
+export AWS_ACCESS_KEY_ID=AKIAU-redacted
+export AWS_SECRET_ACCESS_KEY=TJ-Doredacted
+export AWS_REGION="us-east-2"
+
+$ aws kms describe-key --region=us-east-2 --key-id="44bf6a95-1106-42bc-b6d8-fe1fc724c3f7" 
+{
+    "KeyMetadata": {
+        "AWSAccountId": "2917388redacted",
+        "KeyId": "44bf6a95-1106-42bc-b6d8-fe1fc724c3f7",
+        "Arn": "arn:aws:kms:us-east-2:291738redacted:key/44bf6a95-1106-42bc-b6d8-fe1fc724c3f7",
+        "CreationDate": "2026-12-03T16:14:19.401000-05:00",
+        "Enabled": true,
+        "Description": "",
+        "KeyUsage": "ENCAPSULATE_DECAPSULATE",
+        "KeyState": "Enabled",
+        "Origin": "AWS_KMS",
+        "KeyManager": "CUSTOMER",
+        "CustomerMasterKeySpec": "ML_KEM_768"
+    }
+}
+
+### to acquire the public PEM formatted key:
+# aws kms get-public-key --region=us-east-2 --key-id="44bf6a95-1106-42bc-b6d8-fe1fc724c3f7"  --output text --query PublicKey > /tmp/PublicKey.b64
+# openssl enc -d -base64 -A -in /tmp/PublicKey.b64 -out /tmp/PublicKey.der
+# openssl pkey -inform DER -pubin -in /tmp/PublicKey.der -outform PEM -out certs/pub-mlkem-768-public-awskms.pem
+```
+
+the ARN is `"arn:aws:kms:us-east-2:291738886548:key/44bf6a95-1106-42bc-b6d8-fe1fc724c3f7" `
+
+As an example, see the `example/awskms/` folder and run specifying your ARN
+
+### PEM Key Conversion
+
+The base interface allows for encapsulation/decapsulation, getting the keys' OID and the `RFC5208` key bytes
+
+```golang
+type KEM interface {
+	Encapsulate() (sharedKey []byte, ciphertext []byte, err error)
+	Decapsulate(kemCipherText []byte) ([]byte, error)
+	GetOID() asn1.ObjectIdentifier
+	GetSubjectPublicKeyInfo() *SubjectPublicKeyInfo
+	GetPrivateKeyInfo() (*PrivateKeyInfo, error)
+}
+```
+
+Note the `SubjectPublicKeyInfo`, `PrivateKeyInfo` is defined as basically the ASN.1 format:
+
+where the `subjectPublicKey` and `PrivateKey` defines the MLKEM keys alone
+
+```asn1
+SubjectPublicKeyInfo ::= SEQUENCE {
+    algorithm         AlgorithmIdentifier,
+    subjectPublicKey  BIT STRING 
+}
+
+AlgorithmIdentifier ::= SEQUENCE {
+    algorithm         OBJECT IDENTIFIER,
+    parameters        ANY DEFINED BY algorithm OPTIONAL
+}
+
+PrivateKeyInfo ::= SEQUENCE {
+  version                   Version,
+  privateKeyAlgorithm       PrivateKeyAlgorithmIdentifier,
+  privateKey                PrivateKey,
+  attributes                [0] IMPLICIT Attributes OPTIONAL
+}
+
+Version ::= INTEGER
+PrivateKeyAlgorithmIdentifier ::= AlgorithmIdentifier
+PrivateKey ::= OCTET STRING
+Attributes ::= SET OF Attribute
+```
+
+Note, this library also comes with built in conversion utilites
+
+- `GetEncapsulationKeyFromSubjectPublicKeyInfoPEM`:  converts a PEM bytes of `SubjectPublicKeyInfo` struct to the raw encapsulation key bytes
+
+```golang
+func GetEncapsulationKeyFromSubjectPublicKeyInfoPEM(in []byte) ([]byte, asn1.ObjectIdentifier, error)
+```
+
+- `GetDecapsulationKeyFromPrivateKeyInfoPEM`:  converts a PEM bytes of `PrivateKeyInfo` struct to a decapsulation key bytes
+
+```golang
+func GetDecapsulationKeyFromPrivateKeyInfoPEM(in []byte) ([]byte, asn1.ObjectIdentifier, error)
+```
+
+- `GetSubjectPublicKeyInfoPEMFromEncapsulationKey`:  converts encapsulation key bytes to  `SubjectPublicKeyInfo`  PEM bytes
+
+```golang
+func GetSubjectPublicKeyInfoPEMFromEncapsulationKey(in []byte, keyoid asn1.ObjectIdentifier) ([]byte, error)
+```
+
+- `GetPrivateKeyInfoPEMFromDecapsulationKey`:  converts a decapsulation key into `PrivateKeyInfo` PEM bytes
+
+```golang
+func GetPrivateKeyInfoPEMFromDecapsulationKey(in []byte, keyoid asn1.ObjectIdentifier) ([]byte, error)
+```
+
+
 ### Openssl key formats
 
 Openssl PEM files encodes a custom 'format' prefix as shown [here](hhttps://github.com/openssl/openssl/blob/master/providers/implementations/encode_decode/ml_kem_codecs.c#L92).
@@ -324,7 +438,7 @@ Openssl PEM files encodes a custom 'format' prefix as shown [here](hhttps://gith
 For example, if you generated the key with a `seed-only`, the PEM file will have a prefix of `0x8040` for the raw key:
 
 ```bash
-$  openssl asn1parse -inform PEM -in  example/certs/bare-seed-768.pem 
+$  openssl asn1parse -inform PEM -in  example/certs/priv-ml-kem-768-bare-seed.pem
     0:d=0  hl=2 l=  82 cons: SEQUENCE          
     2:d=1  hl=2 l=   1 prim: INTEGER           :00
     5:d=1  hl=2 l=  11 cons: SEQUENCE          

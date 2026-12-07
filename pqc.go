@@ -19,6 +19,9 @@ type KEMType int
 type KEM interface {
 	Encapsulate() (sharedKey []byte, ciphertext []byte, err error)
 	Decapsulate(kemCipherText []byte) ([]byte, error)
+	GetOID() asn1.ObjectIdentifier
+	GetSubjectPublicKeyInfo() *SubjectPublicKeyInfo
+	GetPrivateKeyInfo() (*PrivateKeyInfo, error)
 }
 
 // configuration  for sealing data

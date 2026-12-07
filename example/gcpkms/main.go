@@ -40,8 +40,10 @@ func run() int {
 		return 1
 	}
 
-	prov := &gcpkms.GCPKMSKEM{
-		PublicKey: pubPEMBytes,
+	prov, err := gcpkms.NewKEM(pubPEMBytes, "", nil)
+	if err != nil {
+		fmt.Printf("error creating kem %v", err)
+		return 1
 	}
 
 	k, err := jwepqc.Encapsulate(&jwepqc.EncapsulateConfig{
@@ -149,9 +151,10 @@ func run() int {
 	}
 	defer client.Close()
 
-	dprov := &gcpkms.GCPKMSKEM{
-		PrivateKey: *kmsURI,
-		Client:     *client,
+	dprov, err := gcpkms.NewKEM(nil, *kmsURI, client)
+	if err != nil {
+		fmt.Printf("error creating KEM client %v", err)
+		return 1
 	}
 	rkey, err := jwepqc.Decapsulate(&jwepqc.DecapsulateConfig{
 		Provider:      dprov,

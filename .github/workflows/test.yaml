@@ -10,6 +10,9 @@ on:
 
 env:
   CICD_SA_JSON: ${{ secrets.CICD_SA_JSON }}
+  CICD_AWS_ACCESS_KEY: ${{ secrets.CICD_AWS_ACCESS_KEY }}
+  CICD_AWS_ACCESS_SECRET: ${{ secrets.CICD_AWS_ACCESS_SECRET }}
+  CICD_AWS_REGION: ${{ secrets.AWS_REGION }}    
 
 jobs:
   test:
@@ -32,4 +35,8 @@ jobs:
 
       - name: Run tests GCP
         working-directory: gcpkms
+        run: go test -v .
+
+      - name: Run tests AWS
+        working-directory: awskms
         run: go test -v .
